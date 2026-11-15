@@ -223,15 +223,15 @@ PPStatus GetProximityPilotStatus() // Assuming VCCVoltage
         lastRawPPValue = proximityPilotSensor.GetRawValue();
     }
     
-    if(FloatAbout(lastRawPPValue, 0, 0.2f))
+    if(FloatAbout(lastRawPPValue, 0, 0.3f))
         return PPStatus::NotConnected;
-    if(FloatAbout(lastRawPPValue, 1, 0.05f))
+    if(FloatAbout(lastRawPPValue, 3.3f, 0.3f))
         return PPStatus::NoInletResistor;
-    if(FloatAbout(lastRawPPValue, 0.81f, 0.05f))
+    if(FloatAbout(lastRawPPValue, 1.8f, 0.1f))
         return PPStatus::PlugNotInserted;
-    if(FloatAbout(lastRawPPValue, 0.40f, 0.05f))
+    if(FloatAbout(lastRawPPValue, 0.87f, 0.1f))
         return PPStatus::PlugInserted;
-    if(FloatAbout(lastRawPPValue, 0.58f, 0.05f))
+    if(FloatAbout(lastRawPPValue, 1.14f, 0.1f))
         return PPStatus::PlugMoving;
 
     return PPStatus::Unknown;
