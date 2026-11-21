@@ -386,12 +386,11 @@ void Initialize()
     Sensor throttle1 = Sensor([](){ return adsSensor.GetVoltage(CHANNEL_THROTTLE1);});
     throttle1.SetName("T1");
     //throttle1.SetValuesManually(0.28f, 0.88f);
-    throttleManager.AddThrottle(throttle1);
 
     Sensor throttle2 = Sensor([](){ return adsSensor.GetVoltage(CHANNEL_THROTTLE2);});
     throttle2.SetName("T2");
     //throttle2.SetValuesManually(0.22f, 0.5f);
-    throttleManager.AddThrottle(throttle2);
+    throttleManager = ThrottleManager(throttle1, throttle2, 16);
 
     throttleWarmupTime = 1;
 
@@ -403,6 +402,14 @@ void Initialize()
     AddCommand("torque", SetTorque);
     AddCommand("maxtorque", SetMaxTorque);
     AddCommand("debugads", ToggleADSDebug);
+    AddCommand("printthrottlecalibration", [](){throttleManager.PrintCalibration();});
+    AddCommand("setthrottlecalibration", []()
+    {
+        vector<string>* parameters = GetParameters();
+        if(parameters->size() == 0)
+            return;
+        throttleManager.SetCalibration(parameters->at(0));
+    });
 
     LeafInverter::Initialize();
 }

@@ -5,6 +5,7 @@
 #include "Timer.h"
 #include <Arduino.h>
 #include <math.h>
+#include "MathUtils.h"
 
 #define READ_AVG 10
 #define DEADZONE_LOW 0.05
@@ -187,65 +188,110 @@ float Sensor::GetNormalized()
 
 // ****************************************************
 
-void ThrottleManager::Tick()
+#define CALIBRATION_DECIMALS 5 // uint16_t 65,535 12,345
+
+ThrottleManager::ThrottleManager(Sensor sensor1, Sensor sensor2, int calibrationResolution)
 {
-    for (int i = 0; i < throttles.size(); i++)
-        throttles[i].Tick();
+    calibrationValues.resize(calibrationResolution);
+    S1 = sensor1;
+    S2 = sensor2;
+    calibrationSet = false;
 }
 
-void ThrottleManager::AddThrottle(Sensor throttle)
+void ThrottleManager::Tick()
 {
-    throttles.push_back(throttle);
+    S1.Tick();
+    S2.Tick();
+
+    if(calibrationSet)
+        return;
+
+    if(S1.IsBeingCalibrated() || S2.IsBeingCalibrated())
+        return;
+
+    float value1 = S1.GetNormalized();
+    float value2 = S2.GetNormalized();
+    float deviation = value2 - value1;
+
+    int index = Max(value1 * (calibrationValues.size() - 1), 0);
+    calibrationValues[index] = deviation;
 }
 
 void ThrottleManager::PrintDebugValues()
 {
-    for (int i = 0; i < throttles.size(); i++)
+    S1.PrintDebugValues();
+    S2.PrintDebugValues();
+}
+
+void ThrottleManager::PrintDeviation()
+{
+    float value1 = S1.GetNormalized();
+    float value2 = S2.GetNormalized();
+    float deviation = abs(value1 - value2) * 100;
+    PrintSerialMessage("Deviation: " + ToString((int)deviation) + "%");
+}
+
+void ThrottleManager::PrintCalibration()
+{
+    std::string output = "";
+
+    for(int i = 0; i < calibrationValues.size(); i++)
     {
-        throttles[i].PrintDebugValues();
+        // 0.016f -> 01600 -> 1600
+        uint16_t shortData = calibrationValues[i] * pow(10, CALIBRATION_DECIMALS);
+        uint8_t *bytePtr = (uint8_t*)&shortData;
+        output += IntToHex(*bytePtr); // 1st byte
+        bytePtr++;
+        output += IntToHex(*bytePtr); // 2nd byte
+    }
+
+    PrintSerialMessage(output);
+}
+
+uint8_t NibbleToNumber(uint8_t nibble)
+{
+    if(nibble < 48)
+        return 0;
+    if(nibble <= 57)
+        return nibble - 48;
+    if(nibble < 65)
+        return 0;
+    return nibble - 55;
+}
+
+void ThrottleManager::SetCalibration(std::string data)
+{
+    calibrationSet = true;
+    int amountOfData = data.length() / 2;
+    calibrationValues.resize(amountOfData);
+    for(int i = 0; i < data.length(); i+=2)
+    {
+        uint8_t nibbleLeft = NibbleToNumber(data[i] > 4) < 4;
+        uint8_t nibbleRight = NibbleToNumber(data[i + 1] & 0xF);
+        calibrationValues[i / 2] = nibbleLeft + nibbleRight;
     }
 }
 
 float ThrottleManager::GetNormalized()
 {
-    float *values = new float[throttles.size()];
-    float averageValue = 0;
-    bool beingCalibrated = false;
+    if (S1.IsBeingCalibrated() || S2.IsBeingCalibrated())
+        return 0;
 
-    for (int i = 0; i < throttles.size(); i++)
-    {
-        values[i] = throttles[i].GetNormalized();
-        averageValue += values[i];
-        beingCalibrated |= throttles[i].IsBeingCalibrated();
-    }
+    float value1 = S1.GetNormalized();
+    float value2 = S2.GetNormalized();
 
-    if (beingCalibrated)
+    // Check throttle deviation
+    float deviation = abs(value1 - value2);
+    if (deviation > 0.2f) // derived from testing
     {
-        delete values;
+        deviation *= 100; // Percentage
+        if (GetTime() - lastMessage > 1)
+        {
+            lastMessage = GetTime();
+            PrintSerialMessage("Throttle deviation  detected! " + ToString((int)deviation) + "%");
+        }
         return 0;
     }
 
-    // Check throttle deviation
-    for (int i = 0; i < throttles.size(); i++)
-    {
-        for (int j = i + 1; j < throttles.size(); j++)
-        {
-            float value = abs(values[i] - values[j]);
-            if (value > 0.2f) // derived from testing
-            {
-                value *= 100;
-                if (GetTime() - lastMessage > 1)
-                {
-                    lastMessage = GetTime();
-                    PrintSerialMessage("Throttle deviation between T" + ToString(i) + " and T" + ToString(j) +
-                                       " detected! " + ToString((int)value) + "%");
-                }
-                delete values;
-                return 0;
-            }
-        }
-    }
-
-    delete values;
-    return averageValue / (float)throttles.size();
+    return (value1 + value2) / 2.0f;
 }

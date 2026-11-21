@@ -52,11 +52,21 @@ class Sensor
 class ThrottleManager
 {
   private:
-    std::vector<Sensor> throttles;
+    Sensor S1;
+    Sensor S2;
+    std::vector<float> calibrationValues;
+    bool calibrationSet;
 
   public:
+    ThrottleManager(){}
+    ThrottleManager(Sensor sensor1, Sensor sensor2, int calibrationResolution = 0);
+  
     void Tick();
-    void AddThrottle(Sensor throttle);
     float GetNormalized();
+
     void PrintDebugValues();
+    void PrintDeviation();
+
+    void PrintCalibration();
+    void SetCalibration(std::string data);
 };
