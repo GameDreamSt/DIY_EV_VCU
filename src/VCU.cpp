@@ -24,7 +24,7 @@ using namespace std;
 namespace VCU
 {
 
-CAN *can = nullptr;
+CAN can;
 uint8_t *outFrame = new uint8_t[8];
 
 #define HVTimerTime 0.2f
@@ -244,7 +244,7 @@ bool ChargerStatusPlugInserted()
 
 void SendCustomCanMessage(unsigned int ID, unsigned char data[8])
 {
-    can->Transmit(ID, 8, data);
+    can.AddFrame(ID, 8, data);
 }
 
 enum MsgID
@@ -341,6 +341,8 @@ void Initialize()
     if (initialized)
         return;
     initialized = true;
+
+    can = CAN(MKRCAN_MCP2515_CS_PIN);
 
     ignitionFilter = FilterGroup();
     ignitionFilter.AddFilter(new BoolFilter(20));
@@ -708,29 +710,29 @@ void ReadPedals()
     LeafInverter::SetTorqueNm(torqueRequestNm);
 }
 
-can_frame recvFrame;
 void ReadCAN()
 {
-    if (can == nullptr || !can->GetCanData(recvFrame))
+    CanFrame recvFrame;
+    if (!can.GetCanData(recvFrame))
         return;
 
     uint8_t inFrame[8];
-    memcpy(&inFrame, recvFrame.data, Min(recvFrame.can_dlc, 8));
+    memcpy(&inFrame, recvFrame.data, Min(recvFrame.length, 8));
 
-    if (!IsCanIDValid(recvFrame.can_id))
+    if (!IsCanIDValid(recvFrame.ID))
     {
-        if(LeafInverter::HandleCAN(recvFrame.can_id, recvFrame.can_dlc, inFrame))
+        if(LeafInverter::HandleCAN(recvFrame.ID, recvFrame.length, inFrame))
             return;
 
-        if(OBCHandleCAN(recvFrame.can_id, recvFrame.can_dlc, inFrame))
+        if(OBCHandleCAN(recvFrame.ID, recvFrame.length, inFrame))
             return;
 
-        PrintSerialMessage("Unknown CAN message ID: 0x" + IntToHex(recvFrame.can_id) +
-                           " Bytes: " + BytesToString(recvFrame.data, recvFrame.can_dlc));
+        PrintSerialMessage("Unknown CAN message ID: 0x" + IntToHex(recvFrame.ID) +
+                           " Bytes: " + BytesToString(recvFrame.data, recvFrame.length));
         return;
     }
 
-    MsgID messageType = (MsgID)recvFrame.can_id;
+    MsgID messageType = (MsgID)recvFrame.ID;
 
     // Handle CAN message
     switch (messageType)
@@ -810,9 +812,6 @@ void ControlVacuum()
 
 void Tick()
 {
-    if (can == nullptr) // Initialize later so the upload process doesn't hang up
-        can = new CAN(MKRCAN_MCP2515_CS_PIN);
-
     if(throttleWarmupTime > 0)
         throttleWarmupTime -= deltaTime;
     else
@@ -837,6 +836,7 @@ void Tick()
         HVChargeControl();
     }
 
+    can.Tick();
     ReadCAN();
 
     if (timer_Frames10.HasTriggered())

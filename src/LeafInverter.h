@@ -23,8 +23,8 @@ namespace LeafInverter
 
     void Initialize();
 
-    void Msgs10ms(CAN *can);
-    void Msgs100ms(CAN *can);
+    void Msgs10ms(CAN &can);
+    void Msgs100ms(CAN &can);
     bool HandleCAN(unsigned int canID, int inFrameSize, unsigned char inFrame[8]);
 
     Stats GetStats();

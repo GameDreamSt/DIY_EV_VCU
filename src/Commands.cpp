@@ -114,7 +114,7 @@ namespace commands
         unsigned int ID = stoi(parameters[0]);
 
         int size = Min(parameters.size() - 1, 8);
-        unsigned char frame[8];
+        unsigned char frame[8]{};
         for(int i = 0; i < size; i++)
         {
             frame[i] = stoi(parameters[i + 1]);

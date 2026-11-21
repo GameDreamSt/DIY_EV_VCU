@@ -112,23 +112,23 @@ void ClearCAN()
     memcpy(&outFrame, &zero, 8);
 }
 
-void OBCMsgs10Ms(CAN *can)
+void OBCMsgs10Ms(CAN &can)
 {
     if (chargeStatus == CmdChargeStatus::Off)
         return;
 
     ClearCAN();
     outFrame[2] = 0xb6;
-    can->Transmit((int)MsgID::CmdHeartBeat, 8, outFrame);
+    can.AddFrame((int)MsgID::CmdHeartBeat, 8, outFrame);
 }
 
-void OBCMsgs100Ms(CAN *can)
+void OBCMsgs100Ms(CAN &can)
 {
     if (chargeStatus != CmdChargeStatus::Charge)
     {
         ClearCAN();
         outFrame[6] = 0xB6;
-        can->Transmit((int)MsgID::CmdOBC_Control, 8, outFrame);
+        can.AddFrame((int)MsgID::CmdOBC_Control, 8, outFrame);
         return;
     }
 
@@ -138,7 +138,7 @@ void OBCMsgs100Ms(CAN *can)
     outFrame[1] = HVTargetVoltage >> 8;
     outFrame[2] = chargingCurrent;
     outFrame[6] = 0xB6;
-    can->Transmit((int)MsgID::CmdOBC_Control, 8, outFrame);
+    can.AddFrame((int)MsgID::CmdOBC_Control, 8, outFrame);
 }
 
 bool PrintCANDataLengthFailure(int ID, int expected, int got)

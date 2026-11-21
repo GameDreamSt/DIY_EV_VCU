@@ -51,6 +51,6 @@ struct OBC_Data
 void SetChargeStatus(CmdChargeStatus status, float OBC_HVTargetVoltage, unsigned char OBC_ChargingCurrent);
 DCDC_Data* GetDCDCData();
 OBC_Data* GetOBCData();
-void OBCMsgs10Ms(CAN *can);
-void OBCMsgs100Ms(CAN *can);
+void OBCMsgs10Ms(CAN &can);
+void OBCMsgs100Ms(CAN &can);
 bool OBCHandleCAN(unsigned int canID, int inFrameSize, unsigned char inFrame[8]);

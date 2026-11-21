@@ -116,7 +116,7 @@ void NissanCRC(uint8_t *data)
     data[7] = crc;
 }
 
-void SendHeartBeat(CAN *can)
+void SendHeartBeat(CAN &can)
 {
     // Statistics from 2016 capture:
     //     10 00000000000000
@@ -133,10 +133,10 @@ void SendHeartBeat(CAN *can)
     outFrame[5] = 0x00;
     outFrame[6] = 0x00;
 
-    can->Transmit((int)MsgID::CmdHeartBeat, 7, outFrame);
+    can.AddFrame((int)MsgID::CmdHeartBeat, 7, outFrame);
 }
 
-void LeafInverter::Msgs10ms(CAN *can)
+void LeafInverter::Msgs10ms(CAN &can)
 {
     uint8_t outFrame[8]{};
     static uint8_t counter_11a_d6 = 0;
@@ -193,7 +193,7 @@ void LeafInverter::Msgs10ms(CAN *can)
     // Extra CRC
     NissanCRC(outFrame);
 
-    can->Transmit(MsgID::CmdGearSelection, 8, outFrame);
+    can.AddFrame(MsgID::CmdGearSelection, 8, outFrame);
 
     // Send target motor torque signal
     // Data taken from a gen1 inFrame where the car is starting to
@@ -313,7 +313,7 @@ void LeafInverter::Msgs10ms(CAN *can)
     // Extra CRC
     NissanCRC(outFrame);
 
-    can->Transmit(MsgID::CmdTorque, 8, outFrame);
+    can.AddFrame(MsgID::CmdTorque, 8, outFrame);
 
     // We need to send 0x1db here with voltage measured by inverter
     int TMP_battI = stats.motorPower * 2000.0f /
@@ -333,10 +333,10 @@ void LeafInverter::Msgs10ms(CAN *can)
         counter_1db = 0;
 
     NissanCRC(outFrame);
-    can->Transmit(0x1db, 8, outFrame); //MsgID::RcvBatteryState
+    can.AddFrame(0x1db, 8, outFrame); //MsgID::RcvBatteryState
 }
 
-void LeafInverter::Msgs100ms(CAN *can)
+void LeafInverter::Msgs100ms(CAN &can)
 {
     SendHeartBeat(can);
 }

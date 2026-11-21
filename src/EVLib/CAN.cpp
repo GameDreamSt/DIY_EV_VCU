@@ -57,11 +57,12 @@ CAN::~CAN()
     delete mcp2515;
 }
 
-bool CAN::GetCanData(can_frame &output)
+bool CAN::GetCanData(CanFrame &output)
 {
-    MCP2515::ERROR errFlag = mcp2515->readMessage(&output);
+    can_frame temp;
+    MCP2515::ERROR errFlag = mcp2515->readMessage(&temp);
 
-    if(output.can_id == 0 || output.can_dlc == 0 || errFlag == MCP2515::ERROR_NOMSG)
+    if(temp.can_id == 0 || temp.can_dlc == 0 || errFlag == MCP2515::ERROR_NOMSG)
         return false;
 
     if (errFlag != MCP2515::ERROR_OK)
@@ -70,23 +71,56 @@ bool CAN::GetCanData(can_frame &output)
         return false;
     }
 
+    output.ID = temp.can_id;
+    output.length = temp.can_dlc;
+    for (int i = 0; i < output.length; i++)
+        output.data[i] = temp.data[i];
+
     if (CAN::printReceive)
-        PrintSerialMessage("Got CAN MSG ID: 0x" + IntToHex(output.can_id) + " Bytes: " + BytesToString(output.data, output.can_dlc));
+        PrintSerialMessage("Got CAN MSG ID: 0x" + IntToHex(output.ID) + " Bytes: " + BytesToString(output.data, output.length));
 
     return true;
 }
 
-void CAN::Transmit(can_frame canFrame)
+void CAN::AddFrame(CanFrame canFrame)
 {
-    Transmit(canFrame.can_id, canFrame.can_dlc, canFrame.data);
+    for(int i = 0; i < frameQueue.size(); i++)
+    {
+        if(frameQueue[i].ID == canFrame.ID)
+        {
+            PrintSerialMessage("CAN message got backed up! 0x" + IntToHex(canFrame.ID));
+            return;
+        }
+    }
+
+    frameQueue.push_back(canFrame);
+    Tick();
 }
-void CAN::Transmit(int ID, uint8_t length, uint8_t *data)
+
+void CAN::AddFrame(int ID, uint8_t length, uint8_t *data)
 {
-    // PrintSerialMessage("Sending 0x" + IntToHex(ID) + " Size:"+ToString(length) + " Data:" + BytesToString(data, length));
-    can_frame tempFrame;
-    tempFrame.can_id = ID;
-    tempFrame.can_dlc = length;
+    CanFrame tempFrame{};
+    tempFrame.ID = ID;
+    tempFrame.length = length;
     for (int i = 0; i < length; i++)
         tempFrame.data[i] = data[i];
-    PrintIfFail(mcp2515->sendMessage(&tempFrame), "sendMessage failed!");
+    AddFrame(tempFrame);
+}
+
+void CAN::Tick()
+{
+    if(frameQueue.size() == 0)
+        return;
+    
+    can_frame tempFrame{};
+    tempFrame.can_id = frameQueue[0].ID;
+    tempFrame.can_dlc = frameQueue[0].length;
+    for (int i = 0; i < tempFrame.can_dlc; i++)
+        tempFrame.data[i] = frameQueue[0].data[i];
+    MCP2515::ERROR errCode = mcp2515->sendMessage(&tempFrame);
+    if(errCode == MCP2515::ERROR_ALLTXBUSY) // Wait a bit
+        return;
+    
+    PrintIfFail(errCode, "sendMessage failed!");
+    frameQueue.erase(frameQueue.begin());
 }
