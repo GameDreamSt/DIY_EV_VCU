@@ -558,34 +558,50 @@ bool ChargerControl()
         SetContactor(PIN_CHARGER_IGN, true);
         return shouldChargerBeOn;
     }
-
-    if(GetOBCData()->HV_Current < 1) // Can't allow to turn off if we're still charging
+    else if(GetOBCData()->HV_Current < 1) // Can't allow to turn off if we're still charging
         SetContactor(PIN_CHARGER_IGN, false);
     return shouldChargerBeOn;
 }
 
+CmdChargeStatus hvChargeStatus;
+float hvChargeCurrent;
 void HVChargeControl()
 {
-    if(!ChargerControl())
+    if(!ChargerControl() || !ChargerStatusPlugInserted())
     {
+        hvChargeStatus = CmdChargeStatus::Off;
+        hvChargeCurrent = 0;
         SetChargeStatus(CmdChargeStatus::Off, MAX_CHARGE_VOLTAGE, 0);
         return;
     }
-
     int motorVoltage = GetMotorVoltage();
     bool canCharge = prechargeComplete && motorVoltage < MAX_CHARGE_VOLTAGE && GetOBCData()->MaxTemperature() < 60;
 
-    CmdChargeStatus chargeStatus = ChargerStatusPlugInserted() ? (canCharge ? CmdChargeStatus::Charge : CmdChargeStatus::Connect) : CmdChargeStatus::Off;
+    if(!canCharge)
+    {
+        if(hvChargeStatus == CmdChargeStatus::Charge)
+        {
+            hvChargeCurrent = Max(hvChargeCurrent - deltaTime, 0);
 
-    unsigned char chargeCurrent = MAX_CHARGE_CURRENT;
+            if(hvChargeCurrent <= 0.1f)
+            {
+                hvChargeCurrent = 0;
+                hvChargeStatus = CmdChargeStatus::Connect;
+            }
+        }
+        else
+        {
+            hvChargeCurrent = 0;
+            hvChargeStatus = CmdChargeStatus::Connect;
+        }
+    }
+    else
+    {
+        hvChargeCurrent = Min(hvChargeCurrent + deltaTime, MAX_CHARGE_CURRENT);
+        hvChargeStatus = CmdChargeStatus::Charge;
+    }
 
-    /*short maxMinVoltDifference = MAX_CHARGE_VOLTAGE - LOWEST_VOLTAGE;
-    short slowChargeThreshold = LOWEST_VOLTAGE + maxMinVoltDifference * 0.8;
-
-    if(motorVoltage > slowChargeThreshold)
-        chargeCurrent *= 0.5;*/
-
-    SetChargeStatus(chargeStatus, MAX_CHARGE_VOLTAGE, chargeCurrent);
+    SetChargeStatus(hvChargeStatus, MAX_CHARGE_VOLTAGE, (uint8_t)hvChargeCurrent);
 }
 
 Timer lowChargeTimer = Timer(30);
@@ -838,10 +854,9 @@ void Tick()
     TemperatureControl();
 
     if (TimerHV.HasTriggered())
-    {
         HighVoltageControl();
-        HVChargeControl();
-    }
+
+    HVChargeControl();
 
     can.Tick();
     ReadCAN();
