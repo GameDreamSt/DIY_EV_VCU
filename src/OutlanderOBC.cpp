@@ -29,6 +29,15 @@ short DCDC_Data::MaxTemperature()
     return temp;
 }
 
+short DCDC_Data::MinTemperature()
+{
+    short temp = 99;
+    for(int i = 0; i < 3; i++)
+        if(temperature[i] < temp)
+            temp = temperature[i];
+    return temp;
+}
+
 string DCDC_Data::GetString()
 {
     return "Battery voltage: " + FloatToString(supplyVoltage, 2) + " V" +
@@ -44,6 +53,15 @@ short OBC_Data::MaxTemperature()
     short temp = -40;
     for(int i = 0; i < 4; i++)
         if(temperature[i] > temp)
+            temp = temperature[i];
+    return temp;
+}
+
+short OBC_Data::MinTemperature()
+{
+    short temp = 99;
+    for(int i = 0; i < 4; i++)
+        if(temperature[i] < temp)
             temp = temperature[i];
     return temp;
 }

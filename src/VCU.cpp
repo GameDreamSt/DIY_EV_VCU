@@ -58,6 +58,7 @@ Sensor* GetVacuumSensor() { return &vacuumSensor; }
 
 #define LOWEST_VOLTAGE 210
 #define MAX_CHARGE_VOLTAGE 240
+#define MAX_COLD_CHARGE_CURRENT 4 // About 1kw
 #define MAX_CHARGE_CURRENT 12 // limited by OBC
 
 uint16_t ThrotVal = 0; // analog value of throttle position.
@@ -430,6 +431,7 @@ bool WantsToCharge()
     if(wantedToCharge != value)
     {
         wantedToCharge = value;
+
         if(value)
             PrintSerialMessage("Initializing charging mode");
         else
@@ -575,6 +577,7 @@ void HVChargeControl()
         return;
     }
     int motorVoltage = GetMotorVoltage();
+    bool coldChargeMode = GetOBCData()->MinTemperature() < 0 || GetDCDCData()->MinTemperature() < 0;
     bool canCharge = prechargeComplete && motorVoltage < MAX_CHARGE_VOLTAGE && GetOBCData()->MaxTemperature() < 60;
 
     if(!canCharge)
@@ -597,7 +600,7 @@ void HVChargeControl()
     }
     else
     {
-        hvChargeCurrent = Min(hvChargeCurrent + deltaTime, MAX_CHARGE_CURRENT);
+        hvChargeCurrent = Min(hvChargeCurrent + deltaTime, coldChargeMode ? MAX_COLD_CHARGE_CURRENT : MAX_CHARGE_CURRENT);
         hvChargeStatus = CmdChargeStatus::Charge;
     }
 

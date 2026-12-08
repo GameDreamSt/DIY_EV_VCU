@@ -21,6 +21,7 @@ struct DCDC_Data
 
     short temperature[3];
 
+    short MinTemperature();
     short MaxTemperature();
     std::string GetString();
 };
@@ -44,6 +45,7 @@ struct OBC_Data
 
     short temperature[4];
 
+    short MinTemperature();
     short MaxTemperature();
     std::string GetString();
 };
