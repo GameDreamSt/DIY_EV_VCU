@@ -1,5 +1,6 @@
 
 #include "CAN.h"
+#include "EVTime.h"
 #include "SerialPrint.h"
 #include "mcp2515.h" // autowp-mcp2515
 
@@ -46,6 +47,7 @@ void PrintIfFail(MCP2515::ERROR errType, string error)
 CAN::CAN(int chipSelectPin)
 {
     mcp2515 = new MCP2515(chipSelectPin);
+    busyTimestamp = 0;
 
     PrintIfFail(mcp2515->reset(), "reset failed!");
     PrintIfFail(mcp2515->setBitrate(CAN_SPEED::CAN_500KBPS, CAN_CLOCK::MCP_8MHZ), "setBirtate failed!");
@@ -111,6 +113,10 @@ void CAN::Tick()
 {
     if(frameQueue.size() == 0)
         return;
+
+    float currentTime = GetTime();
+    if(abs(currentTime - busyTimestamp) < CAN_BUSY_WAIT_TIME)
+        return;
     
     can_frame tempFrame{};
     tempFrame.can_id = frameQueue[0].ID;
@@ -119,7 +125,10 @@ void CAN::Tick()
         tempFrame.data[i] = frameQueue[0].data[i];
     MCP2515::ERROR errCode = mcp2515->sendMessage(&tempFrame);
     if(errCode == MCP2515::ERROR_ALLTXBUSY) // Wait a bit
+    {
+        busyTimestamp = currentTime + CAN_BUSY_WAIT_TIME;
         return;
+    }
     
     PrintIfFail(errCode, "sendMessage failed!");
     frameQueue.erase(frameQueue.begin());
