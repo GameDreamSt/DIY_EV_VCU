@@ -709,6 +709,9 @@ void ReadPedals()
     if(!prechargeComplete)
         return;
 
+    if(brakesFilter.GetData()) // While pressing brakes, we can't accelerate
+        return;
+
     if (torqueRequestOverrideNm != 0)
         torqueRequestNm = torqueRequestOverrideNm;
     else if (driveMode)
