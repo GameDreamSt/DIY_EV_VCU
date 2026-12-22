@@ -29,6 +29,7 @@ enum LIN_Message_ID
 bool LIN_Boot_Sent = false;
 int counter;
 int ptcPowerRequest = 0;
+bool ptcPowerRequestOverriden;
 bool inputSensorDebugMode;
 
 void TogglePTCInputDebug()
@@ -58,11 +59,13 @@ void SetPTCPower()
         return;
     }
 
+    ptcPowerRequestOverriden = true;
     ptcPowerRequest = stoi(parameters[0]);
 
     if(ptcPowerRequest < 0 || ptcPowerRequest > 100)
     {
         ptcPowerRequest = 0;
+        ptcPowerRequestOverriden = false;
         PrintSerialMessage("Invalid power parameter!");
     }
     else 
@@ -172,11 +175,15 @@ void TickPTC()
             heating = cooling = 0;
         }
 
-        ptcPowerRequest = heating * 100;
+        if(!ptcPowerRequestOverriden)
+            ptcPowerRequest = heating * 100;
 
         if(inputSensorDebugMode)
         {
-            PrintSerialMessage("Cooling: " + FloatToString(cooling, 2) + " | Heating: " + FloatToString(heating, 2) + " | PTC: " + ToString(ptcPowerRequest) + "%");
+            PrintSerialMessage("Cooling: " + FloatToString(cooling, 2) + 
+            " | Heating: " + FloatToString(heating, 2) + 
+            " | PTC: " + ToString(ptcPowerRequest) + "%" +
+            " | Sensor: " + FloatToString(sensorValue, 2));
             heatInputSensor.PrintDebugValues();
         }
     }
