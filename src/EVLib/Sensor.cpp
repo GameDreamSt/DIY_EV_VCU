@@ -15,6 +15,8 @@ int analogResolutionBits = 12;
 int floatSize = sizeof(float);
 float lastMessage = 0;
 
+using namespace std;
+
 void SetSensorsAnalogResolution(int bits)
 {
     analogResolutionBits = bits;
@@ -83,18 +85,18 @@ void Sensor::PrintDebugValues()
     PrintSerialMessage(GetDebugValuesString());
 }
 
-std::string Sensor::GetDebugValuesString()
+string Sensor::GetDebugValuesString()
 {
     return "T" + GetName() + ": " + ToString(currentThrottle) + " " + ToString(lowestValue) + " " +
            ToString(highestValue) + " " + ToString(calibrationValue) + " " + ToString(GetNormalized()) +
            (beingCalibrated ? " Being calibrated..." : " Calibration completed.");
 }
 
-void Sensor::SetName(std::string newName)
+void Sensor::SetName(string newName)
 {
     name = newName;
 }
-std::string Sensor::GetName()
+string Sensor::GetName()
 {
     if (name != "")
         return name;
@@ -233,42 +235,23 @@ void ThrottleManager::PrintDeviation()
 
 void ThrottleManager::PrintCalibration()
 {
-    std::string output = "";
+    string output = "";
 
     for(int i = 0; i < calibrationValues.size(); i++)
     {
-        // 0.016f -> 01600 -> 1600
-        uint16_t shortData = calibrationValues[i] * pow(10, CALIBRATION_DECIMALS);
-        uint8_t *bytePtr = (uint8_t*)&shortData;
-        output += IntToHex(*bytePtr); // 1st byte
-        bytePtr++;
-        output += IntToHex(*bytePtr); // 2nd byte
+        output += FloatToString(calibrationValues[i], 2) + " ";
     }
 
     PrintSerialMessage(output);
 }
 
-uint8_t NibbleToNumber(uint8_t nibble)
-{
-    if(nibble < 48)
-        return 0;
-    if(nibble <= 57)
-        return nibble - 48;
-    if(nibble < 65)
-        return 0;
-    return nibble - 55;
-}
-
-void ThrottleManager::SetCalibration(std::string data)
+void ThrottleManager::SetCalibration(vector<string> data)
 {
     calibrationSet = true;
-    int amountOfData = data.length() / 2;
-    calibrationValues.resize(amountOfData);
-    for(int i = 0; i < data.length(); i+=2)
+    calibrationValues.resize(data.size());
+    for(int i = 0; i < data.size(); i++)
     {
-        uint8_t nibbleLeft = NibbleToNumber(data[i] > 4) < 4;
-        uint8_t nibbleRight = NibbleToNumber(data[i + 1] & 0xF);
-        calibrationValues[i / 2] = nibbleLeft + nibbleRight;
+        calibrationValues[i] = stof(data[i]);
     }
 }
 

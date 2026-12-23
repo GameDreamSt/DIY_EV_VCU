@@ -68,5 +68,5 @@ class ThrottleManager
     void PrintDeviation();
 
     void PrintCalibration();
-    void SetCalibration(std::string data);
+    void SetCalibration(std::vector<std::string> data);
 };

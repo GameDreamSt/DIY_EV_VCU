@@ -406,10 +406,10 @@ void Initialize()
     AddCommand("printthrottlecalibration", [](){throttleManager.PrintCalibration();});
     AddCommand("setthrottlecalibration", []()
     {
-        vector<string>* parameters = GetParameters();
-        if(parameters->size() == 0)
+        vector<string> parameters = *GetParameters();
+        if(parameters.size() == 0)
             return;
-        throttleManager.SetCalibration(parameters->at(0));
+        throttleManager.SetCalibration(parameters);
     });
 
     LeafInverter::Initialize();
